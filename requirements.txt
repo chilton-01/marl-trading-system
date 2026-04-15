@@ -1,0 +1,13 @@
+kagglehub
+pettingzoo
+gymnasium
+stable-baselines3
+torch
+xgboost
+ta
+scikit-learn
+matplotlib
+pandas
+numpy
+hmmlearn
+gradio
