@@ -1,0 +1,82 @@
+# Feature flag definitions. See docs/adr/0002-feature-flags.md.
+# category: release | experiment | ops | permission
+# type: bool | choice. "off"/default is always the simple, safe behaviour.
+# expires: required for release and experiment flags; a test fails once it has passed.
+flags:
+  - name: strategy.active
+    category: experiment
+    type: choice
+    default: equal_weight
+    choices: [equal_weight, inverse_vol, hrp, momentum_trend, marl_mappo]
+    description: Strategy that drives the paper book.
+    owner: quant
+    expires: 2027-12-31
+
+  - name: overlay.vol_target
+    category: experiment
+    type: bool
+    default: false
+    description: Scale gross exposure toward a target volatility.
+    owner: quant
+    expires: 2027-12-31
+
+  - name: overlay.regime_filter
+    category: experiment
+    type: bool
+    default: false
+    description: Scale exposure by (1 - P(bear)) from the causal HMM. No edge shown on the ETF set.
+    owner: quant
+    expires: 2027-06-30
+
+  - name: risk.drawdown_breaker
+    category: ops
+    type: bool
+    default: true
+    description: Move to cash after the drawdown limit, then re-arm after a cool-down.
+    owner: risk
+
+  - name: risk.turnover_cap
+    category: ops
+    type: bool
+    default: true
+    description: Limit single-step turnover to control costs.
+    owner: risk
+
+  - name: engine.kill_switch
+    category: ops
+    type: bool
+    default: false
+    description: Cancel pending orders and place no new ones.
+    owner: risk
+
+  - name: feed.live
+    category: release
+    type: bool
+    default: false
+    description: Poll Yahoo for new daily bars instead of replaying history.
+    owner: platform
+    expires: 2027-12-31
+
+  - name: llm.briefing
+    category: release
+    type: bool
+    default: false
+    description: Use the LLM to phrase the briefing; a template is used otherwise.
+    owner: platform
+    expires: 2027-12-31
+
+  - name: llm.research_agent
+    category: release
+    type: bool
+    default: false
+    description: Enable the tool-calling research agent endpoint.
+    owner: platform
+    expires: 2027-12-31
+
+  - name: llm.require_human_approval
+    category: permission
+    type: bool
+    default: true
+    locked: true
+    description: Proposals always need a human decision. Cannot be turned off.
+    owner: risk

@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>marlfin &middot; paper trading</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg:#f6f7f9; --panel:#ffffff; --sunk:#f0f2f5; --line:#e3e7ec; --fg:#14181f; --mut:#6b7684;
+    --acc:#2457d6; --acc-fg:#ffffff; --ok:#14804a; --bad:#c62828; --warn:#a15c00; --grid:#e8ebef; --bench:#9aa5b1;
+    --shadow:0 1px 2px rgba(16,24,40,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0d1117; --panel:#151b23; --sunk:#10151c; --line:#242d38; --fg:#e6edf3; --mut:#8b98a5;
+      --acc:#4c8dff; --acc-fg:#0b1220; --ok:#3fb27f; --bad:#f0616d; --warn:#d6a03a; --grid:#1f2833; --bench:#6b7684;
+      --shadow:none;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 Inter,system-ui,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
+  [hidden] { display:none !important; }
+  .wrap { max-width:1240px; margin:0 auto; padding:0 20px; }
+  header { background:var(--panel); border-bottom:1px solid var(--line); }
+  .bar { display:flex; align-items:center; gap:16px; height:56px; }
+  .brand { font-weight:650; letter-spacing:-.01em; font-size:16px; white-space:nowrap; }
+  .brand span { color:var(--mut); font-weight:400; margin-left:8px; }
+  .grow { flex:1; }
+  .pill { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--mut); padding:3px 10px; border:1px solid var(--line); border-radius:999px; background:var(--sunk); }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--mut); }
+  .dot.on { background:var(--ok); }
+  nav[role=tablist] { display:flex; gap:4px; }
+  nav button[role=tab] { border:0; background:none; color:var(--mut); padding:17px 12px 15px; border-bottom:2px solid transparent; cursor:pointer; font:inherit; font-weight:500; }
+  nav button[role=tab][aria-selected=true] { color:var(--fg); border-bottom-color:var(--acc); }
+  button { font:inherit; }
+  .btn { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer; font-weight:500; box-shadow:var(--shadow); }
+  .btn:hover { border-color:var(--mut); }
+  .btn.primary { background:var(--acc); color:var(--acc-fg); border-color:var(--acc); }
+  .btn.danger { color:var(--bad); }
+  .btn.danger[aria-pressed=true] { background:var(--bad); color:#fff; border-color:var(--bad); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  input[type=password], input[type=number] { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  main { padding:20px 0 40px; }
+  .toolbar { display:flex; gap:8px; align-items:center; margin-bottom:16px; flex-wrap:wrap; }
+  .banner { background:color-mix(in srgb, var(--bad) 10%, var(--panel)); border:1px solid var(--bad); color:var(--fg); padding:8px 12px; border-radius:8px; margin-bottom:16px; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); }
+  .kpi { padding:14px 16px; }
+  .kpi small { color:var(--mut); display:block; font-size:12px; }
+  .kpi b { font-size:22px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .kpi em { display:block; font-style:normal; font-size:12px; color:var(--mut); font-variant-numeric:tabular-nums; }
+  .pos { color:var(--ok); } .neg { color:var(--bad); }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start; }
+  .pad { padding:16px; }
+  h2 { font-size:12px; margin:0 0 12px; color:var(--mut); text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+  .chart-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+  #readout { font-size:12px; color:var(--mut); font-variant-numeric:tabular-nums; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--mut); }
+  .legend i { display:inline-block; width:10px; height:3px; border-radius:2px; margin-right:6px; vertical-align:middle; }
+  canvas { width:100%; height:300px; display:block; }
+  .note { color:var(--mut); font-size:12px; margin:10px 0 0; }
+  .group { margin-bottom:18px; }
+  .group:last-child { margin-bottom:0; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .seg button { border:1px solid var(--line); background:var(--sunk); color:var(--fg); border-radius:8px; padding:8px 6px; cursor:pointer; font-weight:500; }
+  .seg button[aria-checked=true] { background:var(--acc); color:var(--acc-fg); border-color:var(--acc); }
+  .seg button:disabled { opacity:.5; cursor:not-allowed; }
+  .sw { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .sw:last-child { border-bottom:0; }
+  .sw .t b { font-weight:500; display:block; }
+  .sw .t small { color:var(--mut); font-size:12px; }
+  .toggle { position:relative; width:40px; height:22px; flex:none; border-radius:999px; border:0; background:var(--line); cursor:pointer; transition:background .15s; }
+  .toggle::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform .15s; box-shadow:0 1px 2px rgba(0,0,0,.3); }
+  .toggle[aria-checked=true] { background:var(--acc); }
+  .toggle[aria-checked=true]::after { transform:translateX(18px); }
+  .toggle:disabled { opacity:.5; cursor:not-allowed; }
+  details summary { cursor:pointer; color:var(--mut); font-size:12px; padding:4px 0; }
+  .tag { font-size:11px; padding:0 6px; border:1px solid var(--line); border-radius:10px; color:var(--mut); margin-left:6px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--mut); font-weight:500; font-size:12px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr:last-child td { border-bottom:0; }
+  .events { max-height:200px; overflow:auto; font-size:12px; color:var(--mut); }
+  .verdict { font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; border:1px solid var(--line); }
+  .verdict.yes { color:var(--ok); border-color:var(--ok); } .verdict.no { color:var(--mut); }
+  .login { max-width:360px; margin:12vh auto 0; padding:24px; }
+  .login h1 { margin:0 0 4px; font-size:18px; }
+  .login p { margin:0 0 16px; color:var(--mut); }
+  .login input { width:100%; margin-bottom:12px; }
+  #loginErr, #toast { color:var(--bad); font-size:13px; }
+  #toast { margin-left:8px; }
+  .pill { white-space:nowrap; }
+  @media (max-width:640px) { .brand span { display:none; } .bar { gap:8px; } }
+  @media (max-width:960px) { .layout, .two { grid-template-columns:1fr; } .kpis { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+
+<div id="login" class="card login" hidden>
+  <h1>marlfin</h1>
+  <p>Paper trading console. Enter your API key to connect.</p>
+  <label for="key" class="sr" style="position:absolute;left:-9999px">API key</label>
+  <input id="key" type="password" placeholder="API key" autocomplete="off">
+  <button id="connect" class="btn primary" style="width:100%">Connect</button>
+  <p id="loginErr" role="alert" style="margin:12px 0 0"></p>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">marlfin<span>paper trading</span></div>
+      <nav role="tablist" aria-label="Views">
+        <button role="tab" id="tab-overview" aria-selected="true" aria-controls="view-overview">Overview</button>
+        <button role="tab" id="tab-evidence" aria-selected="false" aria-controls="view-evidence">Evidence</button>
+      </nav>
+      <div class="grow"></div>
+      <span class="pill" id="status"><span class="dot" id="dot"></span><span id="statusText">connecting</span></span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="banner" class="banner" role="alert" hidden></div>
+
+    <section id="view-overview" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="toolbar">
+        <button id="runPause" class="btn primary">Run</button>
+        <button id="step" class="btn">Step</button>
+        <button id="reset" class="btn">Reset</button>
+        <button id="flatten" class="btn">Flatten</button>
+        <span id="toast" role="alert"></span>
+        <div class="grow"></div>
+        <button id="kill" class="btn danger" aria-pressed="false">Kill switch</button>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="layout">
+        <div class="card pad">
+          <div class="chart-head">
+            <h2 style="margin:0">Equity vs buy &amp; hold</h2>
+            <div class="legend"><span><i style="background:var(--acc)"></i>Book</span><span><i style="background:var(--bench)"></i>Buy &amp; hold</span></div>
+          </div>
+          <div id="readout">&nbsp;</div>
+          <canvas id="chart" role="img" aria-label="Equity versus benchmark"></canvas>
+          <p class="note">Paper money. Orders decided at close fill at the next close with 10 bps total costs. Not investment advice; no edge is claimed.</p>
+        </div>
+
+        <aside class="card pad">
+          <h2>Controls</h2>
+          <div class="group">
+            <div style="font-weight:500;margin-bottom:8px">Strategy</div>
+            <div class="seg" id="seg" role="radiogroup" aria-label="Strategy"></div>
+          </div>
+          <div class="group" id="switches"></div>
+          <details class="group">
+            <summary>Advanced flags</summary>
+            <div id="advanced"></div>
+          </details>
+        </aside>
+      </div>
+
+      <div class="two">
+        <div class="card pad">
+          <h2>Positions</h2>
+          <table><thead><tr><th>Symbol</th><th class="num">Weight</th><th class="num">Value</th></tr></thead><tbody id="pos"></tbody></table>
+          <p class="note" id="pending"></p>
+        </div>
+        <div class="card pad">
+          <h2>Briefing</h2>
+          <p id="brief" style="margin:0 0 8px">&ndash;</p>
+          <button id="briefBtn" class="btn">Refresh</button>
+          <h2 style="margin-top:20px">Events</h2>
+          <div class="events" id="events"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-evidence" role="tabpanel" aria-labelledby="tab-evidence" hidden>
+      <div class="card pad">
+        <h2>Is any strategy proven better than buy &amp; hold?</h2>
+        <div class="toolbar">
+          <label for="cmpDays">Window (days)</label>
+          <input id="cmpDays" type="number" value="504" min="60" max="3000" style="width:90px">
+          <button id="cmpBtn" class="btn primary">Run comparison</button>
+          <span id="cmpMsg" class="note" style="margin:0"></span>
+        </div>
+        <div style="overflow:auto"><table id="cmp"></table></div>
+        <p class="note" id="cmpRule"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let KEY = sessionStorage.getItem("marlfin_key") || "";
+let state = null, ws = null, flagMap = {}, rows = [], hover = -1;
+
+const STRATEGY_LABELS = { equal_weight: "Equal weight", inverse_vol: "Inverse vol", hrp: "HRP", momentum_trend: "Momentum", marl_mappo: "MARL" };
+const SWITCHES = [
+  ["overlay.vol_target", "Volatility target", "Scale exposure toward a target volatility"],
+  ["overlay.regime_filter", "Regime filter", "Reduce exposure when a bear regime is likely"],
+  ["risk.drawdown_breaker", "Drawdown breaker", "Move to cash after a 15% drawdown"],
+  ["risk.turnover_cap", "Turnover cap", "Limit single-day trading"],
+  ["feed.live", "Live data", "Poll new daily bars instead of replay"],
+];
+const HIDDEN = new Set(["strategy.active", "engine.kill_switch", ...SWITCHES.map((s) => s[0])]);
+
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+const fmt = (x, d = 2) => Number(x).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (x, d = 1) => fmt(x * 100, d) + "%";
+const sign = (x) => (x >= 0 ? "pos" : "neg");
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+async function api(path, method = "GET", body) {
+  const r = await fetch(path, { method, headers: { "x-api-key": KEY, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch (e) { /* non-JSON error body */ } const err = new Error(m); err.status = r.status; throw err; }
+  return r.json();
+}
+function toast(msg) { $("toast").textContent = msg || ""; if (msg) setTimeout(() => { if ($("toast").textContent === msg) $("toast").textContent = ""; }, 6000); }
+async function act(fn) { try { toast(""); await fn(); } catch (e) { toast(e.message || String(e)); } }
+
+function render(s) {
+  state = s;
+  const d = s.return_pct - s.bench_return_pct;
+  const kpis = [
+    ["Equity", fmt(s.equity), s.date, ""],
+    ["Return", fmt(s.return_pct) + "%", (d >= 0 ? "+" : "") + fmt(d) + " pts vs buy & hold", sign(s.return_pct)],
+    ["Drawdown", fmt(s.drawdown_pct) + "%", "max allowed 15%", ""],
+    ["Costs paid", fmt(s.fees), STRATEGY_LABELS[s.strategy] || s.strategy, ""],
+  ];
+  $("kpis").replaceChildren(...kpis.map(([k, v, sub, c]) => { const x = el("div", undefined, "card kpi"); x.append(el("small", k), el("b", v, c), el("em", sub)); return x; }));
+  const msgs = [];
+  if (s.kill_switch) msgs.push("Kill switch is on: no orders are placed.");
+  if (s.breaker_until) msgs.push("Drawdown breaker active until " + s.breaker_until + ".");
+  if (s.marl_note && s.strategy === "marl_mappo") msgs.push(s.marl_note);
+  $("banner").hidden = !msgs.length; $("banner").textContent = msgs.join(" ");
+  const k = $("kill"); k.setAttribute("aria-pressed", String(s.kill_switch)); k.textContent = s.kill_switch ? "Kill switch ON" : "Kill switch";
+  const rp = $("runPause"); rp.textContent = s.running ? "Pause" : "Run"; rp.classList.toggle("primary", !s.running);
+  const pos = s.positions.map((p) => { const r = el("tr"); r.append(el("td", p.symbol), el("td", pct(p.weight), "num"), el("td", fmt(p.value), "num")); return r; });
+  const cash = el("tr"); cash.append(el("td", "Cash"), el("td", pct(s.cash / s.equity), "num"), el("td", fmt(s.cash), "num"));
+  $("pos").replaceChildren(...pos, cash);
+  $("pending").textContent = s.pending ? "Pending, fills next bar: " + Object.entries(s.pending).map(([a, v]) => a + " " + pct(v)).join(", ") : "No pending orders.";
+  $("dot").classList.toggle("on", s.running);
+  $("statusText").textContent = (s.live_feed ? "Live" : "Replay") + " \u00b7 " + (s.running ? "running" : "paused") + " \u00b7 bar " + (s.cursor + 1) + "/" + (s.last_index + 1);
+}
+
+function drawChart() {
+  const c = $("chart"), dpr = window.devicePixelRatio || 1;
+  c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr;
+  const g = c.getContext("2d"); g.scale(dpr, dpr);
+  const w = c.clientWidth, h = c.clientHeight; g.clearRect(0, 0, w, h);
+  if (rows.length < 2) { $("readout").textContent = "Press Step or Run to start."; return; }
+  const vals = rows.flatMap((r) => [r.equity, r.bench]), lo = Math.min(...vals), hi = Math.max(...vals), padL = 44, padB = 20;
+  const X = (i) => padL + (i / (rows.length - 1)) * (w - padL - 8), Y = (v) => h - padB - ((v - lo) / (hi - lo || 1)) * (h - padB - 10);
+  g.font = "11px system-ui"; g.lineWidth = 1;
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + ((hi - lo) * k) / 4, y = Y(v);
+    g.strokeStyle = css("--grid"); g.beginPath(); g.moveTo(padL, y); g.lineTo(w, y); g.stroke();
+    g.fillStyle = css("--mut"); g.fillText(fmt(v, 0), 0, y + 4);
+  }
+  const line = (key, color, width) => { g.strokeStyle = color; g.lineWidth = width; g.lineJoin = "round"; g.beginPath(); rows.forEach((r, i) => (i ? g.lineTo(X(i), Y(r[key])) : g.moveTo(X(i), Y(r[key])))); g.stroke(); };
+  line("bench", css("--bench"), 1.5); line("equity", css("--acc"), 2);
+  g.fillStyle = css("--mut"); g.fillText(rows[0].date, padL, h - 4); const last = rows[rows.length - 1].date; g.fillText(last, w - g.measureText(last).width - 8, h - 4);
+  if (hover >= 0) { g.strokeStyle = css("--mut"); g.beginPath(); g.moveTo(X(hover), 4); g.lineTo(X(hover), h - padB); g.stroke(); }
+  const r = rows[hover >= 0 ? hover : rows.length - 1];
+  $("readout").textContent = r.date + "   Book " + fmt(r.equity) + "   Buy & hold " + fmt(r.bench) + "   Diff " + fmt(r.equity - r.bench);
+}
+async function refreshCurve() { rows = await api("/v2/curve?limit=1000"); drawChart(); }
+
+function toggle(name, label, hint, f) {
+  const row = el("div", undefined, "sw"), t = el("div", undefined, "t");
+  t.append(el("b", label), el("small", hint));
+  const b = el("button", undefined, "toggle"); b.type = "button"; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", String(f.value)); b.setAttribute("aria-label", label); b.disabled = !!f.locked;
+  b.onclick = () => setFlag(name, !(b.getAttribute("aria-checked") === "true"));
+  row.append(t, b); return row;
+}
+async function setFlag(name, value) {
+  await act(async () => { try { await api("/v2/flags/" + encodeURIComponent(name), "PUT", { value }); } finally { await loadFlags(); await refreshState(); } });
+}
+async function loadFlags() {
+  const list = await api("/v2/flags"); flagMap = Object.fromEntries(list.map((f) => [f.name, f]));
+  const s = flagMap["strategy.active"], seg = $("seg"); seg.replaceChildren();
+  if (s) s.choices.forEach((c) => {
+    const b = el("button", STRATEGY_LABELS[c] || c); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(c === s.value));
+    b.onclick = () => { if (c !== s.value) setFlag("strategy.active", c); };
+    seg.append(b);
+  });
+  $("switches").replaceChildren(...SWITCHES.filter(([n]) => flagMap[n]).map(([n, l, h]) => toggle(n, l, h, flagMap[n])));
+  $("advanced").replaceChildren(...list.filter((f) => !HIDDEN.has(f.name)).map((f) => {
+    const row = toggle(f.name, f.name, f.description, f);
+    if (f.locked) row.querySelector("b").append(el("span", "locked", "tag"));
+    return row;
+  }));
+}
+async function refreshState() { render(await api("/v2/state")); await refreshCurve(); await loadEvents(); }
+async function loadEvents() { const ev = await api("/v2/events?limit=40"); $("events").replaceChildren(...ev.reverse().map((e) => el("div", e.date + "  [" + e.kind + "]  " + e.msg))); }
+async function loadBrief() { const b = await api("/v2/briefing"); $("brief").textContent = b.text + (b.source === "llm" ? " (LLM-phrased)" : ""); }
+
+function connectWS() {
+  if (ws) { ws.onclose = null; ws.close(); }
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/stream");
+  ws.onopen = () => ws.send(JSON.stringify({ api_key: KEY }));
+  ws.onmessage = (m) => { render(JSON.parse(m.data)); refreshCurve().catch((e) => toast(e.message)); };
+  ws.onclose = () => { if (KEY) setTimeout(connectWS, 3000); };
+}
+
+async function connect() {
+  KEY = $("key").value || KEY; $("loginErr").textContent = "";
+  try {
+    await refreshState(); await loadFlags(); await loadBrief();
+    sessionStorage.setItem("marlfin_key", KEY); $("login").hidden = true; $("app").hidden = false; drawChart(); connectWS();
+  } catch (e) {
+    KEY = ""; sessionStorage.removeItem("marlfin_key"); $("app").hidden = true; $("login").hidden = false;
+    $("loginErr").textContent = e.status === 401 || e.status === 403 ? "Invalid API key." : "Could not connect: " + e.message;
+  }
+}
+
+document.querySelectorAll("[role=tab]").forEach((t) => t.onclick = () => {
+  document.querySelectorAll("[role=tab]").forEach((o) => { const on = o === t; o.setAttribute("aria-selected", String(on)); $(o.getAttribute("aria-controls")).hidden = !on; });
+  if (t.id === "tab-overview") drawChart();
+});
+
+$("connect").onclick = connect;
+$("key").addEventListener("keydown", (e) => { if (e.key === "Enter") connect(); });
+$("runPause").onclick = () => act(async () => { render(await api(state.running ? "/v2/engine/pause" : "/v2/engine/run", "POST", state.running ? undefined : { interval_ms: 300 })); });
+$("step").onclick = () => act(async () => { await api("/v2/engine/step", "POST"); await refreshState(); });
+$("reset").onclick = () => act(async () => { render(await api("/v2/engine/reset", "POST", {})); await refreshCurve(); await loadEvents(); });
+$("flatten").onclick = () => act(async () => { if (confirm("Close all paper positions to cash?")) { await api("/v2/engine/flatten", "POST"); await refreshState(); } });
+$("kill").onclick = () => setFlag("engine.kill_switch", !state.kill_switch);
+$("briefBtn").onclick = () => act(loadBrief);
+
+const chart = $("chart");
+chart.addEventListener("mousemove", (e) => {
+  if (rows.length < 2) return;
+  const x = e.clientX - chart.getBoundingClientRect().left;
+  hover = Math.max(0, Math.min(rows.length - 1, Math.round(((x - 44) / (chart.clientWidth - 52)) * (rows.length - 1)))); drawChart();
+});
+chart.addEventListener("mouseleave", () => { hover = -1; drawChart(); });
+window.addEventListener("resize", drawChart);
+
+const NAMES = { benchmark_buy_hold_equal_weight: "Buy & hold (benchmark)", ...STRATEGY_LABELS };
+$("cmpBtn").onclick = () => act(async () => {
+  $("cmpMsg").textContent = "running\u2026";
+  const d = await api("/v2/compare?days=" + encodeURIComponent($("cmpDays").value));
+  $("cmpMsg").textContent = d.start + " to " + d.end + " (" + d.days + " days)";
+  const t = $("cmp"); t.replaceChildren();
+  const head = el("tr"); ["Strategy", "CAGR", "Sharpe", "Max drawdown", "\u0394 Sharpe vs B&H", "95% CI", "Verdict"].forEach((c, i) => head.append(el("th", c, i ? "num" : ""))); t.append(head);
+  [d.benchmark, ...d.results].forEach((r, i) => {
+    const tr = el("tr"), bench = i === 0, ok = r.proven_better || r.proven_risk_adjusted;
+    const v = el("span", bench ? "Benchmark" : ok ? "Proven" : "Not proven", "verdict " + (ok && !bench ? "yes" : "no"));
+    const cells = [el("td", NAMES[r.strategy] || r.strategy), el("td", pct(r.cagr), "num"), el("td", fmt(r.sharpe), "num"), el("td", pct(r.max_drawdown), "num"),
+      el("td", bench ? "" : fmt(r.sharpe_diff, 2), "num"), el("td", bench || r.sharpe_diff_ci_lo === undefined ? "" : "[" + fmt(r.sharpe_diff_ci_lo, 2) + ", " + fmt(r.sharpe_diff_ci_hi, 2) + "]", "num")];
+    const vc = el("td", undefined, "num"); vc.append(v); tr.append(...cells, vc); t.append(tr);
+  });
+  $("cmpRule").textContent = "Proven requires the 95% interval for the Sharpe difference to exclude zero and a deflated Sharpe above 0.95. " + d.rule;
+});
+
+const hashKey = new URLSearchParams(location.hash.slice(1)).get("key");
+if (hashKey) { KEY = hashKey; history.replaceState(null, "", location.pathname); }
+if (KEY) connect(); else $("login").hidden = false;
+</script>
+</body>
+</html>

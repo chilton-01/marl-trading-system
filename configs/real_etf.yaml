@@ -1,0 +1,19 @@
+﻿data:
+  data_dir: data/real
+  symbols: [SPY, QQQ, IWM, EFA, TLT, GLD]
+split:
+  train_days: 756
+  val_days: 126
+  test_days: 252
+  step_days: 252
+  embargo_days: 5
+env:
+  cost_bps: 10.0
+  risk_free_annual: 0.03
+  episode_len: 126
+ppo:
+  iterations: 25
+  rollout_steps: 1024
+n_regimes: 3
+regime_mode: hmm
+seeds: [0, 1, 2]

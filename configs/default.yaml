@@ -1,0 +1,20 @@
+data:
+  n_assets: 5
+  n_days: 1800
+  seed: 0
+split:
+  train_days: 756
+  val_days: 126
+  test_days: 126
+  step_days: 126
+  embargo_days: 5
+env:
+  cost_bps: 10.0
+  risk_free_annual: 0.05
+  episode_len: 126
+ppo:
+  iterations: 40
+  rollout_steps: 1024
+n_regimes: 3
+regime_mode: hmm
+seeds: [0, 1, 2]

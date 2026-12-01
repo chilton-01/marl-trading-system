@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.env
+.marlfin/
+data/raw/
+runs/
+*.pt
+!models/marl_default.pt
