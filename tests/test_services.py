@@ -181,7 +181,8 @@ def client():
         llm=llm,
         panel=synthetic_panel(4, 900, 1)[0],
     )
-    return TestClient(app)
+    with TestClient(app) as c:  # keeps one event loop alive for the background job runner
+        yield c
 
 
 H = {"X-API-Key": "secret-key"}
